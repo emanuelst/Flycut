@@ -113,7 +113,7 @@ typedef NSInteger	NSWindowAnimationBehavior;
 #if 0 && DEBUG
     // Only turn this on temporarily for debugging. Otherwise it'll trigger for
     //	 menu items that include the shift key, which is *not* what you want.
-    return ([[NSApp currentEvent] modifierFlags] & NSShiftKeyMask) ? (mAnimationResizeTime * 10.0) : mAnimationResizeTime;
+    return ([[NSApp currentEvent] modifierFlags] & NSEventModifierFlagShift) ? (mAnimationResizeTime * 10.0) : mAnimationResizeTime;
 #else
     return mAnimationResizeTime;
 #endif
@@ -208,7 +208,7 @@ typedef NSInteger	NSWindowAnimationBehavior;
 {
     NSRect			myFrame = [self frame];
     myFrame.size = [snapshotImage size];
-    ULIQuicklyAnimatingWindow	*	animationWindow = [[ULIQuicklyAnimatingWindow alloc] initWithContentRect: myFrame styleMask: NSBorderlessWindowMask backing: NSBackingStoreBuffered defer: NO];
+    ULIQuicklyAnimatingWindow	*	animationWindow = [[ULIQuicklyAnimatingWindow alloc] initWithContentRect: myFrame styleMask: NSWindowStyleMaskBorderless backing: NSBackingStoreBuffered defer: NO];
     [animationWindow setOpaque: NO];
     
     if( [animationWindow respondsToSelector: @selector(setAnimationBehavior:)] )

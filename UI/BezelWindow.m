@@ -23,7 +23,7 @@ static const float lineHeight = 16;
 			   showSource:(BOOL)showSource {
 
 	self = [super initWithContentRect:contentRect
-							styleMask:NSNonactivatingPanelMask | NSBorderlessWindowMask
+							styleMask:NSWindowStyleMaskNonactivatingPanel | NSWindowStyleMaskBorderless
 							backing:NSBackingStoreBuffered
 							defer:NO];
 	if ( self )
@@ -356,10 +356,10 @@ static const float lineHeight = 16;
 }
 
 - (void)flagsChanged:(NSEvent *)theEvent {
-	if ( !    ( [theEvent modifierFlags] & NSCommandKeyMask )
-		 && ! ( [theEvent modifierFlags] & NSAlternateKeyMask )
-		 && ! ( [theEvent modifierFlags] & NSControlKeyMask )
-		 && ! ( [theEvent modifierFlags] & NSShiftKeyMask )
+	if ( !    ( [theEvent modifierFlags] & NSEventModifierFlagCommand )
+		 && ! ( [theEvent modifierFlags] & NSEventModifierFlagOption )
+		 && ! ( [theEvent modifierFlags] & NSEventModifierFlagControl )
+		 && ! ( [theEvent modifierFlags] & NSEventModifierFlagShift )
 		 && [ self delegate ]
 		 )
 	{

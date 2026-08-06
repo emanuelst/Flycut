@@ -133,7 +133,7 @@
         NSAlert *alert = [NSAlert alertWithMessageText:@"Flycut" defaultButton:@"OK" alternateButton:nil otherButton:nil informativeTextWithFormat:@"For correct functioning of the app please tick Flycut in Accessibility apps list"];
         alert.showsSuppressionButton = YES;
         [alert runModal];
-        if (alert.suppressionButton.state == NSOnState) {
+        if (alert.suppressionButton.state == NSControlStateValueOn) {
             [[NSUserDefaults standardUserDefaults] setValue:[NSNumber numberWithBool:YES]
                                                      forKey:@"suppressAccessibilityAlert"];
         }
@@ -153,7 +153,7 @@
             NSAlert *alert = [NSAlert alertWithMessageText:@"Flycut" defaultButton:@"OK" alternateButton:nil otherButton:nil informativeTextWithFormat:@"Unfortunatly due to some app sandbox security restrictions from Apple Flycut may not correctly function on MacOSX 10.13 or lower. You can download non sandboxed version here: https://github.com/TermiT/Flycut/releases"];
             alert.showsSuppressionButton = YES;
             [alert runModal];
-            if (alert.suppressionButton.state == NSOnState) {
+            if (alert.suppressionButton.state == NSControlStateValueOn) {
                 [[NSUserDefaults standardUserDefaults] setValue:[NSNumber numberWithBool:YES]
                                                          forKey:@"suppressOldOSXAlert"];
             }
@@ -196,7 +196,7 @@
 
 	// Create our pasteboard interface
     jcPasteboard = [NSPasteboard generalPasteboard];
-    [jcPasteboard declareTypes:[NSArray arrayWithObject:NSStringPboardType] owner:nil];
+    [jcPasteboard declareTypes:[NSArray arrayWithObject:NSPasteboardTypeString] owner:nil];
     pbCount = [[NSNumber numberWithInt:[jcPasteboard changeCount]] retain];
 
     // Build the statusbar menu
@@ -282,7 +282,7 @@
 -(void)menuWillOpen:(NSMenu *)menu
 {
     NSEvent *event = [NSApp currentEvent];
-    if([event modifierFlags] & NSAlternateKeyMask) {
+    if([event modifierFlags] & NSEventModifierFlagOption) {
         [menu cancelTracking];
         bool disableStore = [self toggleMenuIconDisabled];
         if (!disableStore)
@@ -447,7 +447,7 @@
                                     [[NSUserDefaults standardUserDefaults] floatForKey:@"bezelWidth"],
                                     [[NSUserDefaults standardUserDefaults] floatForKey:@"bezelHeight"]);
     bezel = [[BezelWindow alloc] initWithContentRect:windowFrame
-                                           styleMask:NSBorderlessWindowMask
+                                           styleMask:NSWindowStyleMaskBorderless
                                              backing:NSBackingStoreBuffered
                                                defer:NO
                                           showSource:[[NSUserDefaults standardUserDefaults] boolForKey:@"displayClippingSource"]];
@@ -897,7 +897,7 @@
 
 -(void)pollPB:(NSTimer *)timer
 {
-    NSString *type = [jcPasteboard availableTypeFromArray:[NSArray arrayWithObject:NSStringPboardType]];
+    NSString *type = [jcPasteboard availableTypeFromArray:[NSArray arrayWithObject:NSPasteboardTypeString]];
     if ( [pbCount intValue] != [jcPasteboard changeCount] && ![flycutOperator storeDisabled] ) {
         // Reload pbCount with the current changeCount
         // Probably poor coding technique, but pollPB should be the only thing messing with pbCount, so it should be okay
@@ -928,7 +928,7 @@
 					});
 				}
 
-				if ( contents == nil || [flycutOperator shouldSkip:contents ofType:[jcPasteboard availableTypeFromArray:[NSArray arrayWithObject:NSStringPboardType]] fromAvailableTypes:[jcPasteboard types]] ) {
+				if ( contents == nil || [flycutOperator shouldSkip:contents ofType:[jcPasteboard availableTypeFromArray:[NSArray arrayWithObject:NSPasteboardTypeString]] fromAvailableTypes:[jcPasteboard types]] ) {
                    DLog(@"Contents: Empty or skipped");
                } else {
                    // Dispatch back to main queue to safely modify the clipping store and update UI.
@@ -950,7 +950,7 @@
 	// AppControl should only be getting these directly from bezel via delegation
 	if ([theEvent type] == NSKeyDown) {
 		if ([theEvent keyCode] == [mainRecorder keyCombo].code ) {
-			if ([theEvent modifierFlags] & NSShiftKeyMask) [self stackUp];
+        if ([theEvent modifierFlags] & NSEventModifierFlagShift) [self stackUp];
 			 else [self stackDown];
 			return;
 		}
@@ -967,7 +967,7 @@
                 [self moveItemAtStackPositionToTopOfStack];
                 break;
             case 0x2C: // Comma
-                if ( modifiers & NSCommandKeyMask ) {
+                if ( modifiers & NSEventModifierFlagCommand ) {
                     [self showPreferencePanel:nil];
                 }
                 break;
@@ -1025,7 +1025,7 @@
                     [self restoreStashedStoreAndUpdate];
 
                     if ( success ) {
-                        if ( modifiers & NSShiftKeyMask ) {
+                if ( modifiers & NSEventModifierFlagShift ) {
                             [flycutOperator clearItemAtStackPosition];
                             [self updateBezel];
                             [self updateMenu];
@@ -1381,11 +1381,11 @@ didFailToRegisterForRemoteNotificationsWithError:(NSError *)error {
 -(void)addClipToPasteboard:(NSString*)pbFullText
 {
     NSArray *pbTypes;
-    pbTypes = [NSArray arrayWithObjects:@"NSStringPboardType",NULL];
+    pbTypes = [NSArray arrayWithObjects:NSPasteboardTypeString, nil];
     
     [jcPasteboard declareTypes:pbTypes owner:NULL];
 	
-    [jcPasteboard setString:pbFullText forType:@"NSStringPboardType"];
+    [jcPasteboard setString:pbFullText forType:NSPasteboardTypeString];
     [self setPBBlockCount:[NSNumber numberWithInt:[jcPasteboard changeCount]]];
 }
 
