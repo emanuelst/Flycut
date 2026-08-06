@@ -199,15 +199,25 @@
     [jcPasteboard declareTypes:[NSArray arrayWithObject:NSStringPboardType] owner:nil];
     pbCount = [[NSNumber numberWithInt:[jcPasteboard changeCount]] retain];
 
-	// Build the statusbar menu
+    // Build the statusbar menu
     statusItem = [[[NSStatusBar systemStatusBar]
             statusItemWithLength:NSVariableStatusItemLength] retain];
-    [statusItem setHighlightMode:YES];
     [self switchMenuIconTo: [[NSUserDefaults standardUserDefaults] integerForKey:@"menuIcon"]];
-	[statusItem setMenu:jcMenu];
+    if ([statusItem respondsToSelector:@selector(button)] && [statusItem button] != nil)
+    {
+        NSStatusBarButton *button = [statusItem button];
+        [button setTarget:self];
+        [button setAction:@selector(statusItemClicked:)];
+        [button setEnabled:YES];
+    }
+    else
+    {
+        [statusItem setHighlightMode:YES];
+        [statusItem setMenu:jcMenu];
+        [statusItem setEnabled:YES];
+    }
     [jcMenu setDelegate:self];
     jcMenuBaseItemsCount = [[[[jcMenu itemArray] reverseObjectEnumerator] allObjects] count];
-    [statusItem setEnabled:YES];
 
     // If our preferences indicate that we are saving, we may have loaded the dictionary from the
     // saved plist and should update the menu.
@@ -324,6 +334,67 @@
     [self performSelector:@selector(reactivateCurrentRunningApplication) withObject:nil afterDelay:0.0 inModes:[NSArray arrayWithObject:NSRunLoopCommonModes]];
 }
 
+-(BOOL)usesModernStatusItemButton
+{
+    return [statusItem respondsToSelector:@selector(button)] && [statusItem button] != nil;
+}
+
+-(void)setStatusItemTitle:(NSString *)title image:(NSImage *)image
+{
+    if ([self usesModernStatusItemButton])
+    {
+        [[statusItem button] setTitle:title];
+        [[statusItem button] setImage:image];
+    }
+    else
+    {
+        [statusItem setTitle:title];
+        [statusItem setImage:image];
+    }
+}
+
+-(void)statusItemClicked:(id)sender
+{
+    NSEvent *event = [NSApp currentEvent];
+    if ([event modifierFlags] & NSAlternateKeyMask)
+    {
+        [jcMenu cancelTracking];
+        bool disableStore = [self toggleMenuIconDisabled];
+        if (!disableStore)
+        {
+            [pbCount release];
+            pbCount = [[NSNumber numberWithInt:[jcPasteboard changeCount]] retain];
+        }
+        [flycutOperator setDisableStoreTo:disableStore];
+        return;
+    }
+
+    // Activating the app before opening the menu keeps the search field usable.
+    // The legacy path performs this work from menuWillOpen: instead.
+    NSString *currRunningApp = @"";
+    NSRunningApplication *currApp = nil;
+    for (currApp in [[NSWorkspace sharedWorkspace] runningApplications])
+        if ([currApp isActive])
+        {
+            currRunningApp = [currApp localizedName];
+            break;
+        }
+
+    if ([currRunningApp rangeOfString:@"Flycut"].location == NSNotFound)
+    {
+        currentRunningApplication = [currApp retain];
+        [NSApp activateIgnoringOtherApps:YES];
+        [self performSelector:@selector(showMenuAfterActivation)
+                   withObject:nil
+                   afterDelay:0.2
+                      inModes:[NSArray arrayWithObject:NSRunLoopCommonModes]];
+    }
+    else
+    {
+        [self showMenuAfterActivation];
+    }
+}
+
 -(void)reactivateCurrentRunningApplication
 {
     // Return focus to application that the menu search box stole from.
@@ -343,16 +414,25 @@
     // Toggles the "disabled" look of the menu icon.  Returns if the icon looks disabled or not, allowing the caller to decide if anything is actually being disabled or if they just wanted the icon to be a status display.
     if (nil == statusItemText)
     {
-        statusItemText = [statusItem title];
-        statusItemImage = [statusItem image];
-        [statusItem setTitle: @""];
-        [statusItem setImage: [NSImage imageNamed:@"com.generalarcade.flycut.xout.16.png"]];
+        if ([self usesModernStatusItemButton])
+        {
+            NSStatusBarButton *button = [statusItem button];
+            statusItemText = [[button title] copy];
+            statusItemImage = [[button image] retain];
+        }
+        else
+        {
+            statusItemText = [[statusItem title] copy];
+            statusItemImage = [[statusItem image] retain];
+        }
+        [self setStatusItemTitle:@"" image:[NSImage imageNamed:@"com.generalarcade.flycut.xout.16.png"]];
         return true;
     }
     else
     {
-        [statusItem setTitle: statusItemText];
-        [statusItem setImage: statusItemImage];
+        [self setStatusItemTitle:statusItemText image:statusItemImage];
+        [statusItemText release];
+        [statusItemImage release];
         statusItemText = nil;
         statusItemImage = nil;
     }
@@ -361,7 +441,16 @@
 
 - (void)showMenuAfterActivation
 {
-    [statusItem popUpStatusItemMenu:jcMenu];
+    if ([self usesModernStatusItemButton])
+    {
+        NSStatusBarButton *button = [statusItem button];
+        NSPoint menuLocation = NSMakePoint(NSMinX([button bounds]), NSMinY([button bounds]));
+        [jcMenu popUpMenuPositioningItem:nil atLocation:menuLocation inView:button];
+    }
+    else
+    {
+        [statusItem popUpStatusItemMenu:jcMenu];
+    }
 }
 
 - (void)activateSearchBox
@@ -426,17 +515,13 @@
 -(void) switchMenuIconTo:(int)number
 {
     if (number == 1 ) {
-        [statusItem setTitle:@""];
-        [statusItem setImage:[NSImage imageNamed:@"com.generalarcade.flycut.black.16.png"]];
+        [self setStatusItemTitle:@"" image:[NSImage imageNamed:@"com.generalarcade.flycut.black.16.png"]];
     } else if (number == 2 ) {
-        [statusItem setImage:nil];
-        [statusItem setTitle:[NSString stringWithFormat:@"%C",0x2704]];
+        [self setStatusItemTitle:[NSString stringWithFormat:@"%C",0x2704] image:nil];
     } else if ( number == 3 ) {
-        [statusItem setImage:nil];
-        [statusItem setTitle:[NSString stringWithFormat:@"%C",0x2702]];
+        [self setStatusItemTitle:[NSString stringWithFormat:@"%C",0x2702] image:nil];
     } else {
-        [statusItem setTitle:@""];
-        [statusItem setImage:[NSImage imageNamed:@"com.generalarcade.flycut.16.png"]];
+        [self setStatusItemTitle:@"" image:[NSImage imageNamed:@"com.generalarcade.flycut.16.png"]];
     }
 }
 

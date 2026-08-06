@@ -108,6 +108,9 @@
 -(void) updateMenu;
 -(IBAction) processMenuClippingSelection:(id)sender;
 -(IBAction) activateAndOrderFrontStandardAboutPanel:(id)sender;
+-(BOOL) usesModernStatusItemButton;
+-(void) setStatusItemTitle:(NSString *)title image:(NSImage *)image;
+-(void) statusItemClicked:(id)sender;
 
 // Preference related
 -(IBAction) showPreferencePanel:(id)sender;
