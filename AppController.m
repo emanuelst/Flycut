@@ -1521,6 +1521,8 @@ didFailToRegisterForRemoteNotificationsWithError:(NSError *)error {
 - (void) dealloc {
 	[bezel release];
 	[srTransformer release];
+	[statusItemText release];
+	[statusItemImage release];
 	[super dealloc];
 }
 
