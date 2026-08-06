@@ -203,17 +203,14 @@
     statusItem = [[[NSStatusBar systemStatusBar]
             statusItemWithLength:NSVariableStatusItemLength] retain];
     [self switchMenuIconTo: [[NSUserDefaults standardUserDefaults] integerForKey:@"menuIcon"]];
+    [statusItem setMenu:jcMenu];
     if ([statusItem respondsToSelector:@selector(button)] && [statusItem button] != nil)
     {
-        NSStatusBarButton *button = [statusItem button];
-        [button setTarget:self];
-        [button setAction:@selector(statusItemClicked:)];
-        [button setEnabled:YES];
+        [[statusItem button] setEnabled:YES];
     }
     else
     {
         [statusItem setHighlightMode:YES];
-        [statusItem setMenu:jcMenu];
         [statusItem setEnabled:YES];
     }
     [jcMenu setDelegate:self];
@@ -353,48 +350,6 @@
     }
 }
 
--(void)statusItemClicked:(id)sender
-{
-    NSEvent *event = [NSApp currentEvent];
-    if ([event modifierFlags] & NSAlternateKeyMask)
-    {
-        [jcMenu cancelTracking];
-        bool disableStore = [self toggleMenuIconDisabled];
-        if (!disableStore)
-        {
-            [pbCount release];
-            pbCount = [[NSNumber numberWithInt:[jcPasteboard changeCount]] retain];
-        }
-        [flycutOperator setDisableStoreTo:disableStore];
-        return;
-    }
-
-    // Activating the app before opening the menu keeps the search field usable.
-    // The legacy path performs this work from menuWillOpen: instead.
-    NSString *currRunningApp = @"";
-    NSRunningApplication *currApp = nil;
-    for (currApp in [[NSWorkspace sharedWorkspace] runningApplications])
-        if ([currApp isActive])
-        {
-            currRunningApp = [currApp localizedName];
-            break;
-        }
-
-    if ([currRunningApp rangeOfString:@"Flycut"].location == NSNotFound)
-    {
-        currentRunningApplication = [currApp retain];
-        [NSApp activateIgnoringOtherApps:YES];
-        [self performSelector:@selector(showMenuAfterActivation)
-                   withObject:nil
-                   afterDelay:0.2
-                      inModes:[NSArray arrayWithObject:NSRunLoopCommonModes]];
-    }
-    else
-    {
-        [self showMenuAfterActivation];
-    }
-}
-
 -(void)reactivateCurrentRunningApplication
 {
     // Return focus to application that the menu search box stole from.
@@ -441,16 +396,10 @@
 
 - (void)showMenuAfterActivation
 {
-    if ([self usesModernStatusItemButton])
-    {
-        NSStatusBarButton *button = [statusItem button];
-        NSPoint menuLocation = NSMakePoint(NSMinX([button bounds]), NSMinY([button bounds]));
-        [jcMenu popUpMenuPositioningItem:nil atLocation:menuLocation inView:button];
-    }
-    else
-    {
-        [statusItem popUpStatusItemMenu:jcMenu];
-    }
+    // Keep the menu attached to the status item for native menu-bar styling and
+    // placement. This call is only used after activation, when the original
+    // menu tracking session was cancelled to make the search field usable.
+    [statusItem popUpStatusItemMenu:jcMenu];
 }
 
 - (void)activateSearchBox
