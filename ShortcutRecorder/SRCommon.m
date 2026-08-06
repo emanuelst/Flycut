@@ -290,7 +290,6 @@ static NSMutableDictionary *SRSharedImageCache = nil;
 	NSImage *returnImage = [[NSImage alloc] initWithSize:size];
 	[returnImage addRepresentation:customImageRep];
 	[customImageRep release];
-	[returnImage setScalesWhenResized:YES];
 	[SRSharedImageCache setObject:returnImage forKey:name];
 	
 #ifdef SRCommonWriteDebugImagery
@@ -307,7 +306,6 @@ static NSMutableDictionary *SRSharedImageCache = nil;
 	NSImage *returnImageQDRPL = [[NSImage alloc] initWithSize:sizeQDRPL];
 	[returnImageQDRPL addRepresentation:customImageRepQDRPL];
 	[customImageRepQDRPL release];
-	[returnImageQDRPL setScalesWhenResized:YES];
 	[returnImageQDRPL setFlipped:YES];
 	NSData *tiffQDRPL = [returnImageQDRPL TIFFRepresentation];
 	[tiffQDRPL writeToURL:[NSURL fileURLWithPath:[[NSString stringWithFormat:@"~/Desktop/m_QDRPL_%@.tiff", name] stringByExpandingTildeInPath]] atomically:YES];
