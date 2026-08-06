@@ -138,7 +138,10 @@
     BOOL suppressAlert = [[NSUserDefaults standardUserDefaults] boolForKey:@"suppressAccessibilityAlert"];
     NSDictionary* options = @{(id) (kAXTrustedCheckOptionPrompt): @NO};
     if (!suppressAlert && AXIsProcessTrustedWithOptions != NULL && !AXIsProcessTrustedWithOptions((CFDictionaryRef) (options))) {
-        NSAlert *alert = [NSAlert alertWithMessageText:@"Flycut" defaultButton:@"OK" alternateButton:nil otherButton:nil informativeTextWithFormat:@"For correct functioning of the app please tick Flycut in Accessibility apps list"];
+        NSAlert *alert = [[[NSAlert alloc] init] autorelease];
+        [alert setMessageText:@"Flycut"];
+        [alert setInformativeText:@"For correct functioning of the app please tick Flycut in Accessibility apps list"];
+        [alert addButtonWithTitle:@"OK"];
         alert.showsSuppressionButton = YES;
         [alert runModal];
         if (alert.suppressionButton.state == NSControlStateValueOn) {
@@ -158,7 +161,10 @@
     if (ver.majorVersion == 10 && ver.minorVersion <= 13) {
         BOOL suppressAlert = [[NSUserDefaults standardUserDefaults] boolForKey:@"suppressOldOSXAlert"];
         if (!suppressAlert) {
-            NSAlert *alert = [NSAlert alertWithMessageText:@"Flycut" defaultButton:@"OK" alternateButton:nil otherButton:nil informativeTextWithFormat:@"Unfortunatly due to some app sandbox security restrictions from Apple Flycut may not correctly function on MacOSX 10.13 or lower. You can download non sandboxed version here: https://github.com/TermiT/Flycut/releases"];
+            NSAlert *alert = [[[NSAlert alloc] init] autorelease];
+            [alert setMessageText:@"Flycut"];
+            [alert setInformativeText:@"Unfortunatly due to some app sandbox security restrictions from Apple Flycut may not correctly function on MacOSX 10.13 or lower. You can download non sandboxed version here: https://github.com/TermiT/Flycut/releases"];
+            [alert addButtonWithTitle:@"OK"];
             alert.showsSuppressionButton = YES;
             [alert runModal];
             if (alert.suppressionButton.state == NSControlStateValueOn) {
@@ -1408,8 +1414,6 @@ didFailToRegisterForRemoteNotificationsWithError:(NSError *)error {
 - (void)updateMenuContaining:(NSString*)search {
 	// Use GDC to prevent concurrent modification of the menu, since that would be messy.
 	dispatch_async(dispatch_get_main_queue(), ^{
-		[jcMenu setMenuChangedMessagesEnabled:NO];
-
 			NSArray *returnedDisplayStrings = [flycutOperator previousDisplayStrings:(int)[[NSUserDefaults standardUserDefaults] integerForKey:@"displayNum"] containing:search];
 
 		NSArray *menuItems = [[[jcMenu itemArray] reverseObjectEnumerator] allObjects];
@@ -1438,7 +1442,6 @@ didFailToRegisterForRemoteNotificationsWithError:(NSError *)error {
             [item release];
         }
 
-		[jcMenu setMenuChangedMessagesEnabled:YES];
 		[self restoreMenuWindowPosition];
 		[self performSelector:@selector(restoreMenuWindowPosition)
 				   withObject:nil
