@@ -194,6 +194,7 @@
 	flycutOperator.delegate = self;
 	[flycutOperator setClippingsStoreDelegate:self];
 	[flycutOperator setFavoritesStoreDelegate:self];
+	[searchBox setPlaceholderString:@"Search"];
 	[flycutOperator awakeFromNibDisplaying:(int)[[NSUserDefaults standardUserDefaults] integerForKey:@"displayNum"]
 							withDisplayLength:(int)[[NSUserDefaults standardUserDefaults] integerForKey:@"displayLen"]
 						  withSaveSelector:@selector(savePreferencesOnDict:)
