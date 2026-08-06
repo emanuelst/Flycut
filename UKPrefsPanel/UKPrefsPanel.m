@@ -120,8 +120,8 @@ Tab identifier  -	Image file name and toolbar item identifier.
 {
     // Create a new toolbar instance, and attach it to our document window 
     NSToolbar		*toolbar =[[tabView window] toolbar];
-	int				itemCount = 0,
-		x = 0;
+	NSInteger			itemCount = 0,
+						x = 0;
 	NSTabViewItem	*currPage = nil;
 	
 	if( toolbar == nil )   // No toolbar yet? Create one!
@@ -164,7 +164,7 @@ Tab identifier  -	Image file name and toolbar item identifier.
 
 	// Jam in a flexible space to seperate out our acknowledgements tab
 	// sbc
-	int foo = [[toolbar items] count] - 1;
+	NSInteger foo = [[toolbar items] count] - 1;
 	[toolbar insertItemWithItemIdentifier:NSToolbarFlexibleSpaceItemIdentifier atIndex:foo];
 
 }
@@ -294,8 +294,8 @@ This is simply a list of all tab view items in order.
 
 -(NSArray*) toolbarDefaultItemIdentifiers: (NSToolbar *) toolbar
 {
-	int	itemCount = [tabView numberOfTabViewItems];
-    int x;
+	NSInteger	itemCount = [tabView numberOfTabViewItems];
+    NSInteger x;
 	NSTabViewItem* theItem;
     NSMutableArray*	defaultItems = [NSMutableArray array];
 	

@@ -14,6 +14,14 @@
 
 #import "AppController.h"
 #import "SGHotKey.h"
+
+@interface FlycutOperator (PasteboardFiltering)
+- (BOOL)shouldSkip:(NSString *)contents ofType:(NSString *)type fromAvailableTypes:(NSArray<NSString *> *)availableTypes;
+@end
+
+@interface AppController (ModernActivation)
+- (void)activateFlycut;
+@end
 #import "SGHotKeyCenter.h"
 #import "SRRecorderCell.h"
 #import "UKLoginItemRegistry.h"
@@ -102,7 +110,7 @@
                         ];
 	[settingsSyncList retain];
 
-	menuQueue = dispatch_queue_create(@"com.Flycut.menuUpdateQueue", DISPATCH_QUEUE_SERIAL);
+	menuQueue = dispatch_queue_create("com.Flycut.menuUpdateQueue", DISPATCH_QUEUE_SERIAL);
 
 	return [super init];
 }
@@ -180,8 +188,8 @@
 	flycutOperator.delegate = self;
 	[flycutOperator setClippingsStoreDelegate:self];
 	[flycutOperator setFavoritesStoreDelegate:self];
-	[flycutOperator awakeFromNibDisplaying:[[NSUserDefaults standardUserDefaults] integerForKey:@"displayNum"]
-						 withDisplayLength:[[NSUserDefaults standardUserDefaults] integerForKey:@"displayLen"]
+	[flycutOperator awakeFromNibDisplaying:(int)[[NSUserDefaults standardUserDefaults] integerForKey:@"displayNum"]
+							withDisplayLength:(int)[[NSUserDefaults standardUserDefaults] integerForKey:@"displayLen"]
 						  withSaveSelector:@selector(savePreferencesOnDict:)
 								 forTarget:self];
 
@@ -197,20 +205,23 @@
 	// Create our pasteboard interface
     jcPasteboard = [NSPasteboard generalPasteboard];
     [jcPasteboard declareTypes:[NSArray arrayWithObject:NSPasteboardTypeString] owner:nil];
-    pbCount = [[NSNumber numberWithInt:[jcPasteboard changeCount]] retain];
+    pbCount = [[NSNumber numberWithInteger:[jcPasteboard changeCount]] retain];
 
     // Build the statusbar menu
     statusItem = [[[NSStatusBar systemStatusBar]
             statusItemWithLength:NSVariableStatusItemLength] retain];
-    [self switchMenuIconTo: [[NSUserDefaults standardUserDefaults] integerForKey:@"menuIcon"]];
-    [statusItem setMenu:jcMenu];
+    [self switchMenuIconTo:(int)[[NSUserDefaults standardUserDefaults] integerForKey:@"menuIcon"]];
     if ([statusItem respondsToSelector:@selector(button)] && [statusItem button] != nil)
     {
-        [[statusItem button] setEnabled:YES];
+        NSStatusBarButton *button = [statusItem button];
+        [button setTarget:self];
+        [button setAction:@selector(statusItemClicked:)];
+        [button setEnabled:YES];
     }
     else
     {
         [statusItem setHighlightMode:YES];
+        [statusItem setMenu:jcMenu];
         [statusItem setEnabled:YES];
     }
     [jcMenu setDelegate:self];
@@ -264,7 +275,7 @@
     });
     [self registerOrDeregisterICloudSync];
 
-    [NSApp activateIgnoringOtherApps: YES];
+    [self activateFlycut];
     
     // Check if the app has Accessibility permission
     [self showAccessibilityAlert];
@@ -273,9 +284,9 @@
 
 -(void)savePreferencesOnDict:(NSMutableDictionary *)saveDict
 {
-	[saveDict setObject:[NSNumber numberWithInt:[[NSUserDefaults standardUserDefaults] integerForKey:@"displayLen"]]
+	[saveDict setObject:[NSNumber numberWithInteger:[[NSUserDefaults standardUserDefaults] integerForKey:@"displayLen"]]
 				 forKey:@"displayLen"];
-	[saveDict setObject:[NSNumber numberWithInt:[[NSUserDefaults standardUserDefaults] integerForKey:@"displayNum"]]
+	[saveDict setObject:[NSNumber numberWithInteger:[[NSUserDefaults standardUserDefaults] integerForKey:@"displayNum"]]
 				 forKey:@"displayNum"];
 }
 
@@ -293,42 +304,93 @@
             // Reload pbCount with the current changeCount
             // Probably poor coding technique, but pollPB should be the only thing messing with pbCount, so it should be okay
             [pbCount release];
-            pbCount = [[NSNumber numberWithInt:[jcPasteboard changeCount]] retain];
+            pbCount = [[NSNumber numberWithInteger:[jcPasteboard changeCount]] retain];
         }
         [flycutOperator setDisableStoreTo:disableStore];
     }
     else
     {
-        // We need to do a little trick to get the search box functional.  Figure out what is currently active.
-        NSString *currRunningApp = @"";
-        NSRunningApplication *currApp = nil;
-        for (currApp in [[NSWorkspace sharedWorkspace] runningApplications])
-            if ([currApp isActive])
-            {
-                currRunningApp = [currApp localizedName];
-                break;
-            }
+        menuWindowHasAnchor = YES;
 
-        if ( [currRunningApp rangeOfString:@"Flycut"].location == NSNotFound )
-        {
-            // We haven't activated Flycut yet.
-            currentRunningApplication = [currApp retain]; // Remember what app we came from.
-            [menu cancelTracking]; // Prevent the menu from displaying, since activateIgnoringOtherApps would close it anyway.
-            [NSApp activateIgnoringOtherApps: YES]; // Required to make the search field firstResponder any good.
-            [self performSelector:@selector(showMenuAfterActivation) withObject:nil afterDelay:0.2 inModes:[NSArray arrayWithObject:NSRunLoopCommonModes]]; // Because we really do want the menu open.
-        }
-        else
-        {
-            // Flycut is now active, so set the first responder once the menu opens.
-            [self performSelector:@selector(activateSearchBox) withObject:nil afterDelay:0.2 inModes:[NSArray arrayWithObject:NSRunLoopCommonModes]];
-        }
+        // The menu is already tracking when this callback runs. Schedule the
+        // focus change in the tracking run-loop mode so the search field gets
+        // the same first-responder treatment as the legacy implementation.
+        [self performSelector:@selector(activateSearchBox)
+                   withObject:nil
+                   afterDelay:0.2
+                     inModes:[NSArray arrayWithObject:NSRunLoopCommonModes]];
     }
 }
 
 -(void)menuDidClose:(NSMenu *)menu
 {
+    menuWindowHasAnchor = NO;
     // The method the menu triggers may clear currentRunningApplication, but that method won't be called until after the menu has closed.  Queue a call to the reactivate method that will come up after the method resulting from the menu.
     [self performSelector:@selector(reactivateCurrentRunningApplication) withObject:nil afterDelay:0.0 inModes:[NSArray arrayWithObject:NSRunLoopCommonModes]];
+}
+
+-(NSRect)confinementRectForMenu:(NSMenu *)menu onScreen:(NSScreen *)screen
+{
+    if (screen == nil)
+        return NSZeroRect;
+
+    NSStatusBarButton *button = [statusItem button];
+    if (button == nil || [button window] == nil)
+        return [screen frame];
+
+    NSRect screenFrame = [screen frame];
+    CGFloat menuTop = NSMaxY([screen visibleFrame]);
+
+    if (menuTop <= NSMinY(screenFrame) || menuTop > NSMaxY(screenFrame))
+        return screenFrame;
+
+    screenFrame.size.height = menuTop - NSMinY(screenFrame);
+    return screenFrame;
+}
+
+-(void)statusItemClicked:(id)sender
+{
+    NSEvent *event = [NSApp currentEvent];
+    if ([event modifierFlags] & NSEventModifierFlagOption)
+    {
+        [jcMenu cancelTracking];
+        bool disableStore = [self toggleMenuIconDisabled];
+        if (!disableStore)
+        {
+            [pbCount release];
+            pbCount = [[NSNumber numberWithInteger:[jcPasteboard changeCount]] retain];
+        }
+        [flycutOperator setDisableStoreTo:disableStore];
+        return;
+    }
+
+    pid_t flycutProcessIdentifier = [[NSRunningApplication currentApplication] processIdentifier];
+    NSRunningApplication *activeApplication = nil;
+    for (NSRunningApplication *runningApplication in [[NSWorkspace sharedWorkspace] runningApplications])
+    {
+        if ([runningApplication isActive] &&
+            [runningApplication processIdentifier] != flycutProcessIdentifier)
+        {
+            activeApplication = runningApplication;
+            break;
+        }
+    }
+
+    [currentRunningApplication release];
+    currentRunningApplication = [activeApplication retain];
+
+    if (activeApplication != nil)
+    {
+        [NSApp activateIgnoringOtherApps:YES];
+        [self performSelector:@selector(showMenuAfterActivation)
+                   withObject:nil
+                   afterDelay:0.2
+                     inModes:[NSArray arrayWithObject:NSRunLoopCommonModes]];
+    }
+    else
+    {
+        [self showMenuAfterActivation];
+    }
 }
 
 -(BOOL)usesModernStatusItemButton
@@ -357,11 +419,19 @@
     {
         // But only if the bezel hasn't opened since the menu closed.  This happens if the bezel hotkey is pressed while the menu is open.  The bezel won't display until the menu closes, but will then display.
         if (!isBezelDisplayed)
-            [currentRunningApplication activateWithOptions: NSApplicationActivateIgnoringOtherApps];
+            [currentRunningApplication activateWithOptions:0];
         // Paste from the bezel in this scenario works fine, so release and forget this resource in both cases.
         [currentRunningApplication release];
         currentRunningApplication = nil;
     }
+}
+
+- (void)activateFlycut
+{
+    if (@available(macOS 14.0, *))
+        [NSApp activate];
+    else
+        [NSApp activateIgnoringOtherApps:YES];
 }
 
 -(bool)toggleMenuIconDisabled
@@ -394,25 +464,28 @@
     return false;
 }
 
-- (void)showMenuAfterActivation
-{
-    // Keep the menu attached to the status item for native menu-bar styling and
-    // placement. This call is only used after activation, when the original
-    // menu tracking session was cancelled to make the search field usable.
-    [statusItem popUpStatusItemMenu:jcMenu];
-}
-
 - (void)activateSearchBox
 {
     menuFirstResponder = [[searchBox window] firstResponder]; // So we can return control to normal menu function if the user presses an arrow key.
     [[searchBox window] makeFirstResponder:searchBox]; // So the search box works.
 }
 
+- (void)showMenuAfterActivation
+{
+    NSStatusBarButton *button = [statusItem button];
+    NSRect buttonFrameInWindow = [button convertRect:[button bounds] toView:nil];
+    NSRect buttonFrameOnScreen = [[button window] convertRectToScreen:buttonFrameInWindow];
+    NSScreen *screen = [[button window] screen];
+    CGFloat menuTop = screen != nil ? NSMaxY([screen visibleFrame]) : NSMinY(buttonFrameOnScreen);
+    NSPoint menuLocation = NSMakePoint(NSMinX(buttonFrameOnScreen), menuTop);
+    [jcMenu popUpMenuPositioningItem:nil atLocation:menuLocation inView:nil];
+}
+
 -(IBAction) activateAndOrderFrontStandardAboutPanel:(id)sender
 {
     [currentRunningApplication release];
     currentRunningApplication = nil; // So it doesn't get pulled foreground atop the about panel.
-    [[NSApplication sharedApplication] activateIgnoringOtherApps:YES];
+    [self activateFlycut];
     [[NSApplication sharedApplication] orderFrontStandardAboutPanel:sender];
 }
 
@@ -458,7 +531,7 @@
 
 -(IBAction) switchMenuIcon:(id)sender
 {
-    [self switchMenuIconTo: [sender indexOfSelectedItem]];
+    [self switchMenuIconTo:(int)[sender indexOfSelectedItem]];
 }
 
 -(void) switchMenuIconTo:(int)number
@@ -477,10 +550,10 @@
 -(NSDictionary*) checkPreferencesChanges:(NSDictionary*)changes
 {
 	if ( [changes valueForKey:@"rememberNum"] )
-		[self checkRememberNumPref:[[NSUserDefaults standardUserDefaults] integerForKey:@"rememberNum"]
+		[self checkRememberNumPref:(int)[[NSUserDefaults standardUserDefaults] integerForKey:@"rememberNum"]
 				   forPrimaryStore:YES];
 	if ( [changes valueForKey:@"favoritesRememberNum"] )
-		[self checkFavoritesRememberNumPref:[[NSUserDefaults standardUserDefaults] integerForKey:@"favoritesRememberNum"]];
+		[self checkFavoritesRememberNumPref:(int)[[NSUserDefaults standardUserDefaults] integerForKey:@"favoritesRememberNum"]];
 	return nil;
 }
 
@@ -513,6 +586,7 @@
 			}
 		}
 	}
+	return setRemember;
 }
 
 -(IBAction) setFavoritesRememberNumPref:(id)sender
@@ -731,7 +805,7 @@
     currentRunningApplication = nil; // So it doesn't get pulled foreground atop the preference panel.
 	if ([prefsPanel respondsToSelector:@selector(setCollectionBehavior:)])
 		[prefsPanel setCollectionBehavior:NSWindowCollectionBehaviorCanJoinAllSpaces];
-	[NSApp activateIgnoringOtherApps: YES];
+	[self activateFlycut];
 	[prefsPanel makeKeyAndOrderFront:self];
 	NSString *fileRoot = [[NSBundle mainBundle] pathForResource:@"acknowledgements" ofType:@"txt"];
 	NSString *contents = [NSString stringWithContentsOfFile:fileRoot
@@ -807,7 +881,7 @@
     NSString* search = [searchBox stringValue];
     if ( nil != search && 0 != search.length )
     {
-        NSArray *mapping = [flycutOperator previousIndexes:[[NSUserDefaults standardUserDefaults] integerForKey:@"displayNum"] containing:search];
+		NSArray *mapping = [flycutOperator previousIndexes:(int)[[NSUserDefaults standardUserDefaults] integerForKey:@"displayNum"] containing:search];
         position = [mapping[position] intValue];
     }
 
@@ -897,13 +971,16 @@
 
 -(void)pollPB:(NSTimer *)timer
 {
+    NSInteger pasteboardChangeCount = [jcPasteboard changeCount];
+    if ([pbCount integerValue] == pasteboardChangeCount || [flycutOperator storeDisabled])
+        return;
+
     NSString *type = [jcPasteboard availableTypeFromArray:[NSArray arrayWithObject:NSPasteboardTypeString]];
-    if ( [pbCount intValue] != [jcPasteboard changeCount] && ![flycutOperator storeDisabled] ) {
+    if (type != nil) {
         // Reload pbCount with the current changeCount
         // Probably poor coding technique, but pollPB should be the only thing messing with pbCount, so it should be okay
         [pbCount release];
-        pbCount = [[NSNumber numberWithInt:[jcPasteboard changeCount]] retain];
-        if ( type != nil ) {
+        pbCount = [[NSNumber numberWithInteger:pasteboardChangeCount] retain];
 			NSRunningApplication *currRunningApp = nil;
 			for (NSRunningApplication *currApp in [[NSWorkspace sharedWorkspace] runningApplications])
 				if ([currApp isActive])
@@ -938,10 +1015,9 @@
                        if ( ! [pbCount isEqualTo:pbBlockCount] ) {
                            [flycutOperator addClipping:contents ofType:type fromApp:[currRunningApp localizedName] withAppBundleURL:currRunningApp.bundleURL.path target:self clippingAddedSelector:@selector(updateMenu)];
                        }
-                   });
-               }
+					});
+				}
             });
-        } 
     }
 }
 
@@ -1289,15 +1365,19 @@ didFailToRegisterForRemoteNotificationsWithError:(NSError *)error {
 }
 
 -(IBAction)clearClippingList:(id)sender {
-    int choice;
+	NSInteger choice;
 	
-	[NSApp activateIgnoringOtherApps:YES];
-    choice = NSRunAlertPanel(@"Clear Clipping List", 
-							 @"Do you want to clear all recent clippings?",
-							 @"Clear", @"Cancel", nil);
+	[self activateFlycut];
+
+    NSAlert *alert = [[[NSAlert alloc] init] autorelease];
+    [alert setMessageText:@"Clear Clipping List"];
+    [alert setInformativeText:@"Do you want to clear all recent clippings?"];
+    [alert addButtonWithTitle:@"Clear"];
+    [alert addButtonWithTitle:@"Cancel"];
+    choice = [alert runModal];
 	
     // on clear, zap the list and redraw the menu
-    if ( choice == NSAlertDefaultReturn ) {
+	if ( choice == NSAlertFirstButtonReturn ) {
         [self restoreStashedStoreAndUpdate]; // Only clear the clipping store.  Never the favorites.
         [flycutOperator clearList];
         [self updateMenu];
@@ -1330,7 +1410,7 @@ didFailToRegisterForRemoteNotificationsWithError:(NSError *)error {
 	dispatch_async(dispatch_get_main_queue(), ^{
 		[jcMenu setMenuChangedMessagesEnabled:NO];
 
-		NSArray *returnedDisplayStrings = [flycutOperator previousDisplayStrings:[[NSUserDefaults standardUserDefaults] integerForKey:@"displayNum"] containing:search];
+			NSArray *returnedDisplayStrings = [flycutOperator previousDisplayStrings:(int)[[NSUserDefaults standardUserDefaults] integerForKey:@"displayNum"] containing:search];
 
 		NSArray *menuItems = [[[jcMenu itemArray] reverseObjectEnumerator] allObjects];
 
@@ -1338,9 +1418,9 @@ didFailToRegisterForRemoteNotificationsWithError:(NSError *)error {
 
 		// Figure out if the number of menu items is changing and add or remove entries as necessary.
 		// If we remove all of them and add all new ones, the menu won't redraw if the count is unchanged, so just reuse them by changing their title.
-		int oldItems = [menuItems count]-jcMenuBaseItemsCount;
-		int newItems = [clipStrings count];
-        DLog(@"list=%@, oldItems=%d, newItems=%d", returnedDisplayStrings, oldItems, newItems);
+		NSInteger oldItems = [menuItems count]-jcMenuBaseItemsCount;
+		NSInteger newItems = [clipStrings count];
+        DLog(@"list=%@, oldItems=%ld, newItems=%ld", returnedDisplayStrings, (long)oldItems, (long)newItems);
         
         for ( int i = 0; i < oldItems; i++ )
             [jcMenu removeItemAtIndex:0];
@@ -1357,12 +1437,38 @@ didFailToRegisterForRemoteNotificationsWithError:(NSError *)error {
             // Way back in 0.2, failure to release the new item here was causing a quite atrocious memory leak.
             [item release];
         }
+
+		[jcMenu setMenuChangedMessagesEnabled:YES];
+		[self restoreMenuWindowPosition];
+		[self performSelector:@selector(restoreMenuWindowPosition)
+				   withObject:nil
+				   afterDelay:0.0
+					 inModes:[NSArray arrayWithObject:NSRunLoopCommonModes]];
     });
+}
+
+- (void)restoreMenuWindowPosition
+{
+	if (!menuWindowHasAnchor)
+		return;
+
+	NSWindow *menuWindow = [searchBox window];
+	NSStatusBarButton *button = [statusItem button];
+	if (menuWindow == nil || ![menuWindow isVisible] || button == nil || [button window] == nil)
+		return;
+
+	NSRect buttonFrameInWindow = [button convertRect:[button bounds] toView:nil];
+	NSRect buttonFrameOnScreen = [[button window] convertRectToScreen:buttonFrameInWindow];
+	NSScreen *screen = [[button window] screen];
+	CGFloat menuTop = screen != nil ? NSMaxY([screen visibleFrame]) : NSMinY(buttonFrameOnScreen);
+	NSRect frame = [menuWindow frame];
+	[menuWindow setFrameOrigin:NSMakePoint(frame.origin.x,
+												menuTop - frame.size.height)];
 }
 
 -(IBAction)processMenuClippingSelection:(id)sender
 {
-	int index=[[sender menu] indexOfItem:sender];
+	int index=(int)[[sender menu] indexOfItem:sender];
 	[self pasteIndexAndUpdate:index];
 
 	if ( [[NSUserDefaults standardUserDefaults] boolForKey:@"menuSelectionPastes"] ) {
@@ -1386,7 +1492,7 @@ didFailToRegisterForRemoteNotificationsWithError:(NSError *)error {
     [jcPasteboard declareTypes:pbTypes owner:NULL];
 	
     [jcPasteboard setString:pbFullText forType:NSPasteboardTypeString];
-    [self setPBBlockCount:[NSNumber numberWithInt:[jcPasteboard changeCount]]];
+	[self setPBBlockCount:[NSNumber numberWithInteger:[jcPasteboard changeCount]]];
 }
 
 -(void) stackDown
@@ -1425,7 +1531,7 @@ didFailToRegisterForRemoteNotificationsWithError:(NSError *)error {
 - (void)setHotKeyPreferenceForRecorder:(SRRecorderControl *)aRecorder {
 	if (aRecorder == mainRecorder) {
 		[[NSUserDefaults standardUserDefaults] setObject:
-			[NSDictionary dictionaryWithObjects:[NSArray arrayWithObjects:[NSNumber numberWithInt:[mainRecorder keyCombo].code],[NSNumber numberWithInt:[mainRecorder keyCombo].flags],nil] forKeys:[NSArray arrayWithObjects:@"keyCode",@"modifierFlags",nil]]
+			[NSDictionary dictionaryWithObjects:[NSArray arrayWithObjects:[NSNumber numberWithInteger:[mainRecorder keyCombo].code],[NSNumber numberWithInteger:[mainRecorder keyCombo].flags],nil] forKeys:[NSArray arrayWithObjects:@"keyCode",@"modifierFlags",nil]]
 		forKey:@"ShortcutRecorder mainHotkey"];
 	}
 }

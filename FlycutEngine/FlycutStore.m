@@ -75,7 +75,7 @@
 }
 
 // Add a clipping
--(bool) addClipping:(NSString *)clipping ofType:(NSString *)type fromAppLocalizedName:(NSString *)appLocalizedName fromAppBundleURL:(NSString *)bundleURL atTimestamp:(int) timestamp{
+-(bool) addClipping:(NSString *)clipping ofType:(NSString *)type fromAppLocalizedName:(NSString *)appLocalizedName fromAppBundleURL:(NSString *)bundleURL atTimestamp:(NSInteger) timestamp{
     if ([clipping length] == 0) {
         return NO;
     }
@@ -119,7 +119,7 @@
 	else {
 		// If the index is beyond the current count then just append it and disregard requested index.
 		// This doesn't alter the remember number and the jcList is self-growing so it is fine to append.
-		index = [jcList count];
+		index = (int)[jcList count];
 		[jcList addObject:clipping];
 	}
 	if ( moveFromIndex >= 0 )
@@ -275,7 +275,7 @@
 
 -(int) jcListCount
 {
-    return [jcList count];
+	return (int)[jcList count];
 }
 
 -(bool) modifiedSinceLastSaveStore
@@ -318,8 +318,9 @@
 
 -(NSString *) clippingTypeAtPosition:(int)index
 {
+    FlycutClipping *clipping = [jcList objectAtIndex:index];
     NSString *returnString;
-    returnString = [NSString stringWithString:[[jcList objectAtIndex:index] type]];
+    returnString = [NSString stringWithString:[clipping type]];
 //    return [[jcList objectAtIndex:index] type];
     return returnString;
 }

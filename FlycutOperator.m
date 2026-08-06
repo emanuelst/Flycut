@@ -101,7 +101,7 @@
 	// Fixme - These stores are not released anywhere.
 	if ( !clippingStore )
 	{
-		clippingStore = [self allocInitFlycutStoreRemembering:[[NSUserDefaults standardUserDefaults] integerForKey:@"rememberNum"]];
+		clippingStore = [self allocInitFlycutStoreRemembering:(int)[[NSUserDefaults standardUserDefaults] integerForKey:@"rememberNum"]];
 		clippingStore.deleteDelegate = self;
 	}
 	else
@@ -112,7 +112,7 @@
 
 	if ( ! favoritesStore )
 	{
-		favoritesStore = [self allocInitFlycutStoreRemembering:[[NSUserDefaults standardUserDefaults] integerForKey:@"favoritesRememberNum"]];
+		favoritesStore = [self allocInitFlycutStoreRemembering:(int)[[NSUserDefaults standardUserDefaults] integerForKey:@"favoritesRememberNum"]];
 		favoritesStore.deleteDelegate = self;
 	}
 	else
@@ -369,8 +369,6 @@
 
 -(NSString*)getClipFromCount:(int)indexInt
 {
-    NSString *pbFullText;
-    NSArray *pbTypes;
     if ( (indexInt + 1) > [clippingStore jcListCount] ) {
         // We're asking for a clipping that isn't there yet
 		// This only tends to happen immediately on startup when not saving, as the entire list is empty.
@@ -410,7 +408,7 @@
 		// Check the array of lengths to skip for suspicious strings.
 		if ( [[NSUserDefaults standardUserDefaults] boolForKey:@"skipPasswordLengths"] )
 		{
-			int contentsLength = [contents length];
+			NSUInteger contentsLength = [contents length];
 			NSArray *lengthsArray = [[[[NSUserDefaults standardUserDefaults] stringForKey:@"skipPasswordLengthsList"] stringByReplacingOccurrencesOfString:@" " withString:@""] componentsSeparatedByString: @","];
 			[lengthsArray enumerateObjectsUsingBlock:^(id lengthString, NSUInteger idx, BOOL *stop)
 			{
@@ -1002,7 +1000,7 @@
 	NSArray *savedJCList = [loadDict objectForKey:listKey];
 	if ( [savedJCList isKindOfClass:[NSArray class]] ) {
 		// There's probably a nicer way to prevent the range from going out of bounds, but this works.
-		int rangeCap = [savedJCList count] < [store rememberNum] ? [savedJCList count] : [store rememberNum];
+		NSUInteger rangeCap = [savedJCList count] < (NSUInteger)[store rememberNum] ? [savedJCList count] : (NSUInteger)[store rememberNum];
 		NSRange loadRange = NSMakeRange(0, rangeCap);
 		NSArray *toBeRestoredClips = [[[savedJCList subarrayWithRange:loadRange] reverseObjectEnumerator] allObjects];
 		for( NSDictionary *aSavedClipping in toBeRestoredClips)
@@ -1087,9 +1085,9 @@
         if ( nil != val )
             [dict setObject:val forKey:@"AppBundleURL"];
 
-        int timestamp = [clipping timestamp];
-        if ( timestamp > 0 )
-            [dict setObject:[NSNumber numberWithInt:timestamp] forKey:@"Timestamp"];
+		NSInteger timestamp = [clipping timestamp];
+		if ( timestamp > 0 )
+			[dict setObject:[NSNumber numberWithInteger:timestamp] forKey:@"Timestamp"];
 
         [jcListArray addObject:dict];
     }
@@ -1106,9 +1104,9 @@
     NSMutableDictionary *saveDict;
     saveDict = [NSMutableDictionary dictionaryWithCapacity:3];
     [saveDict setObject:@"0.7" forKey:@"version"];
-    [saveDict setObject:[NSNumber numberWithInt:[[NSUserDefaults standardUserDefaults] integerForKey:@"rememberNum"]]
+	[saveDict setObject:[NSNumber numberWithInteger:[[NSUserDefaults standardUserDefaults] integerForKey:@"rememberNum"]]
                  forKey:@"rememberNum"];
-    [saveDict setObject:[NSNumber numberWithInt:[[NSUserDefaults standardUserDefaults] integerForKey:@"favoritesRememberNum"]]
+	[saveDict setObject:[NSNumber numberWithInteger:[[NSUserDefaults standardUserDefaults] integerForKey:@"favoritesRememberNum"]]
                  forKey:@"favoritesRememberNum"];
 
 	[saveTarget performSelector:saveSelector withObject:saveDict];

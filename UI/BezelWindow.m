@@ -288,18 +288,37 @@ static const float lineHeight = 16;
 
 - (NSColor *)roundedBackgroundWithRect:(NSRect)bgRect withRadius:(float)radius withAlpha:(float)alpha
 {
-	NSImage *bg = [[NSImage alloc] initWithSize:bgRect.size];
-	[bg lockFocus];
+	NSInteger pixelsWide = MAX(1, (NSInteger)bgRect.size.width);
+	NSInteger pixelsHigh = MAX(1, (NSInteger)bgRect.size.height);
+	NSBitmapImageRep *bitmap = [[NSBitmapImageRep alloc]
+		initWithBitmapDataPlanes:NULL
+		pixelsWide:pixelsWide
+		pixelsHigh:pixelsHigh
+		bitsPerSample:8
+		samplesPerPixel:4
+		hasAlpha:YES
+		isPlanar:NO
+		colorSpaceName:NSCalibratedRGBColorSpace
+		bitmapFormat:0
+		bytesPerRow:0
+		bitsPerPixel:0];
+	NSGraphicsContext *graphicsContext = [NSGraphicsContext graphicsContextWithBitmapImageRep:bitmap];
+	[NSGraphicsContext saveGraphicsState];
+	[NSGraphicsContext setCurrentContext:graphicsContext];
 	// I'm not at all clear why this seems to work
-	NSRect dummyRect = NSMakeRect(0, 0, [bg size].width, [bg size].height);
+	NSRect dummyRect = NSMakeRect(0, 0, bgRect.size.width, bgRect.size.height);
 	NSBezierPath *roundedRec = [NSBezierPath bezierPathWithRoundRectInRect:dummyRect radius:radius];
     if (color)
         [[NSColor colorWithCalibratedRed:0.6 green:0.6 blue:0 alpha:alpha ] set];
     else
         [[NSColor colorWithCalibratedWhite:0.1 alpha:alpha] set];
     [roundedRec fill];
-	[bg unlockFocus];
-	return [NSColor colorWithPatternImage:[bg autorelease]];
+	[graphicsContext flushGraphics];
+	[NSGraphicsContext restoreGraphicsState];
+	NSImage *bg = [[[NSImage alloc] initWithSize:bgRect.size] autorelease];
+	[bg addRepresentation:bitmap];
+	[bitmap release];
+	return [NSColor colorWithPatternImage:bg];
 }
 
 - (NSColor *)sizedBezelBackgroundWithRadius:(float)radius withAlpha:(float)alpha

@@ -18,8 +18,20 @@
     NSArray *pathComponents = [[[NSBundle mainBundle] bundlePath] pathComponents];
     pathComponents = [pathComponents subarrayWithRange:NSMakeRange(0, [pathComponents count] - 4)];
     NSString *path = [NSString pathWithComponents:pathComponents];
-    [[NSWorkspace sharedWorkspace] launchApplication:path];
-    [NSApp terminate:nil];
+    NSURL *applicationURL = [NSURL fileURLWithPath:path];
+    if (@available(macOS 10.15, *)) {
+        NSWorkspaceOpenConfiguration *configuration = [NSWorkspaceOpenConfiguration configuration];
+        [[NSWorkspace sharedWorkspace] openApplicationAtURL:applicationURL
+                                              configuration:configuration
+                                          completionHandler:^(NSRunningApplication *application, NSError *error) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                [NSApp terminate:nil];
+            });
+        }];
+    } else {
+        [[NSWorkspace sharedWorkspace] launchApplication:path];
+        [NSApp terminate:nil];
+    }
 }
 
 

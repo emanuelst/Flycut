@@ -54,9 +54,10 @@
     IBOutlet NSButton *autoSaveToLocationButton;
     // The menu attatched to same
     IBOutlet NSMenu *jcMenu;
-    int jcMenuBaseItemsCount;
+    NSInteger jcMenuBaseItemsCount;
     IBOutlet NSSearchField *searchBox;
     NSResponder *menuFirstResponder;
+    BOOL menuWindowHasAnchor;
     dispatch_queue_t menuQueue;
     NSRunningApplication *currentRunningApplication;
     IBOutlet NSSlider * heightSlider;
